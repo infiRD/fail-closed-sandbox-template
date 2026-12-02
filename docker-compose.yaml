@@ -1,0 +1,36 @@
+# Fail-closed layout: the sandbox sits on an *internal* network (no route out,
+# no external DNS). Its only way to the internet is the proxy service.
+services:
+  tor:
+    build: ./tor
+    restart: unless-stopped
+    networks: [ isolated, outside ]
+    cap_drop: [ ALL ]
+    security_opt: [ "no-new-privileges:true" ]
+
+  sandbox:
+    build: ./sandbox
+    depends_on: [ tor ]
+    networks: [ isolated ]
+    environment: &proxyenv
+      HTTP_PROXY: "http://tor:8118"
+      HTTPS_PROXY: "http://tor:8118"
+      http_proxy: "http://tor:8118"
+      https_proxy: "http://tor:8118"
+      NO_PROXY: ""
+      no_proxy: ""
+    user: "1000:1000"
+    read_only: true
+    tmpfs: [ /tmp ]
+    cap_drop: [ ALL ]
+    security_opt: [ "no-new-privileges:true" ]
+    pids_limit: 128
+    mem_limit: 512m
+    working_dir: /out
+    volumes:
+      - ./out:/out
+
+networks:
+  isolated:
+    internal: true
+  outside: {}
